@@ -1,0 +1,12 @@
+/target
+/dist
+.DS_Store
+.openidea
+*.oiplugin
+*.swp
+*.local
+*.key
+
+# Per-user IDE state
+/shelf/
+/changelists.json

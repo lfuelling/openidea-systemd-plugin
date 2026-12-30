@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "systemd.analyze.executable": {
+      "type": "string",
+      "default": "systemd-analyze",
+      "enum": ["systemd-analyze", "systemd-lsp"],
+      "description": "Verify program name. Only systemd-analyze (with systemd-lsp fallback when unavailable or not granted) and systemd-lsp are supported because they are the declared process capabilities. To use a different executable path, choose it for process:systemd-analyze or process:systemd-lsp under Settings › Plugins."
+    },
+    "systemd.index.maxFiles": {
+      "type": "integer",
+      "default": 2000,
+      "minimum": 10,
+      "description": "Maximum number of project files scanned when building the unit index."
+    },
+    "systemd.diagnostics.unknownDirectives": {
+      "type": "boolean",
+      "default": true,
+      "description": "Report unknown directives, sections and values in unit files."
+    }
+  }
+}

@@ -1,0 +1,9 @@
+id = "systemd-unit"
+name = "systemd Unit"
+# .service, .socket, .timer and .conf are already claimed by the built-in INI
+# language; the plugin still provides diagnostics, completion, hover and
+# semantic highlighting for them through providers registered for `ini`.
+extensions = ["mount", "automount", "swap", "path", "slice", "target", "device", "scope"]
+line-comment = "#"
+indent = { tab-size = 2, insert-spaces = true }
+scratch-template = "[Unit]\nDescription=$END$\n\n[Install]\nWantedBy=multi-user.target\n"

@@ -1,0 +1,115 @@
+id = "lfuelling.systemd"
+name = "systemd"
+version = "1.0.0"
+description = "Unofficial systemd unit and network file support: highlighting, directive documentation, completion, cross-file unit navigation, validation, systemd-analyze verify, project structure and dependency reports. Not affiliated with the systemd project or OpenIDEA."
+authors = ["lfuelling"]
+license = "MIT"
+change-notes = "1.0.0: First stable release with systemd unit, drop-in and networkd language support, completion, hover documentation, navigation, validation, project indexing, systemd-analyze/systemd-lsp verify diagnostics, structure and dependency reports. Requires OpenIDEA API 1.26. Verify only uses the declared systemd-analyze and systemd-lsp process capabilities, and stale diagnostics are cleared when projects close or the plugin is deactivated."
+categories = ["languages", "linters", "tools"]
+engines = { openidea = "^1.26" }
+wasm = "dist/plugin.wasm"
+activation = [
+  "on-language:ini",
+  "on-language:jinja",
+  "on-language:systemd-unit",
+  "on-language:systemd-network",
+  "on-event:project-closed",
+  "on-command:systemd.verify",
+  "on-command:systemd.structure",
+  "on-command:systemd.dependencies",
+  "on-command:systemd.refresh-index",
+  "on-command:systemd.open-unit",
+  "on-command:systemd.docs",
+]
+
+[capabilities]
+required = ["project.read", "editor.read"]
+optional = ["process:systemd-analyze", "process:systemd-lsp", "events"]
+
+[[contributes.languages]]
+path = "languages/systemd-unit.toml"
+
+[[contributes.languages]]
+path = "languages/systemd-network.toml"
+
+[[contributes.providers]]
+kinds = [
+  "completion",
+  "definition",
+  "document-links",
+  "document-highlights",
+  "folding",
+  "document-symbols",
+  "diagnostics",
+  "hover",
+  "semantic-tokens",
+]
+languages = ["ini", "jinja", "systemd-unit", "systemd-network"]
+
+[[contributes.documentIndexers]]
+extensions = [
+  "service",
+  "socket",
+  "timer",
+  "mount",
+  "automount",
+  "swap",
+  "path",
+  "slice",
+  "target",
+  "device",
+  "scope",
+  "conf",
+  "network",
+  "link",
+  "netdev",
+]
+
+[[contributes.commands]]
+id = "systemd.verify"
+title = "Verify systemd Units"
+category = "systemd"
+
+[[contributes.commands]]
+id = "systemd.structure"
+title = "Show systemd Project Structure"
+category = "systemd"
+
+[[contributes.commands]]
+id = "systemd.dependencies"
+title = "Show systemd Unit Dependencies"
+category = "systemd"
+
+[[contributes.commands]]
+id = "systemd.refresh-index"
+title = "Rebuild systemd Unit Index"
+category = "systemd"
+
+[[contributes.commands]]
+id = "systemd.open-unit"
+title = "Open systemd Unit"
+category = "systemd"
+
+[[contributes.commands]]
+id = "systemd.docs"
+title = "Show systemd Directive Documentation"
+category = "systemd"
+
+[[contributes.searchCategories]]
+id = "systemd-units"
+title = "systemd Units"
+
+[[contributes.searchCategories]]
+id = "systemd-directives"
+title = "systemd Directives"
+
+[[contributes.searchCategories]]
+id = "systemd-commands"
+title = "systemd Commands"
+
+[[contributes.runAnything]]
+prefix = "systemd"
+title = "systemd"
+
+[contributes.settings]
+schema = "settings.schema.json"

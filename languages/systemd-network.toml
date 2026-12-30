@@ -1,0 +1,6 @@
+id = "systemd-network"
+name = "systemd Network"
+extensions = ["network", "link", "netdev"]
+line-comment = "#"
+indent = { tab-size = 2, insert-spaces = true }
+scratch-template = "[Match]\n$END$\n\n[Network]\n"
