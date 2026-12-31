@@ -1161,7 +1161,7 @@ pub fn directives_for_section(section: &str) -> Vec<&'static RawDirective> {
     out
 }
 
-#[allow(dead_code)]
+/// All directives valid in a section for one file kind, deduplicated by name.
 pub fn directives_for_section_for_kind(
     section: &str,
     file_kind: &str,

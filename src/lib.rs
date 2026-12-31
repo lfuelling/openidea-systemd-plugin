@@ -45,9 +45,11 @@ use openidea_plugin::{
 
 use crate::directives::{
     BOOLEAN_VALUES, SECTIONS, ValueKind, directive_markdown, directives_for_section,
-    find_directive, section_info, section_markdown, sections_for_kind, similar_directive,
-    specifier_info, specifier_markdown, specifier_tokens, value_kind_for,
+    directives_for_section_for_kind, find_directive, section_info, section_markdown,
+    sections_for_kind, similar_directive, specifier_info, specifier_markdown, specifier_tokens,
+    value_kind_for,
 };
+use crate::directives_data::RawDirective;
 use crate::parser::{Entry, ParsedUnit};
 use crate::units::{
     COMMON_UNITS, FileKind, UnitIndex, UnitType, common_unit, common_units_of_type, file_kind,
@@ -214,6 +216,19 @@ fn effective_file_kind(path: &str) -> FileKind {
     match file_kind(path) {
         FileKind::Unknown => FileKind::Unit(None),
         kind => kind,
+    }
+}
+
+/// Directives to offer in `section` of the file at `path`. Section names such
+/// as `[Link]`, `[Match]` or `[Bridge]` are shared by `.network`, `.link` and
+/// `.netdev` files with different keys, so the list is narrowed to the file
+/// kind the path identifies; this keeps completion in agreement with the
+/// validator, which rejects the other keys as wrong for the section. Paths
+/// without a recognisable kind keep the kind-agnostic list.
+fn completable_directives(section: &str, path: &str) -> Vec<&'static RawDirective> {
+    match file_kind(path) {
+        FileKind::Unknown => directives_for_section(section),
+        kind => directives_for_section_for_kind(section, kind.as_str()),
     }
 }
 
@@ -992,7 +1007,7 @@ impl Providers for SystemdPlugin {
         if let Some(entry) = parsed.entry_on_line(line) {
             if line == entry.line && offset <= entry.equals {
                 return directive_completions(
-                    &doc.text, &parsed, entry, offset, line_start, line_text, &starts,
+                    doc, &parsed, entry, offset, line_start, line_text, &starts,
                 );
             }
             if offset > entry.equals {
@@ -1027,7 +1042,7 @@ impl Providers for SystemdPlugin {
         let prefix = doc.text[prefix_start..prefix_end].trim();
         let mut items = Vec::new();
         let replace = range_at(&doc.text, &starts, prefix_start, prefix_end);
-        for directive in directives_for_section(&section_name) {
+        for directive in completable_directives(&section_name, &doc.path) {
             if !prefix.is_empty()
                 && !directive
                     .name
@@ -1093,7 +1108,7 @@ impl Providers for SystemdPlugin {
 }
 
 fn directive_completions(
-    text: &str,
+    doc: &Document,
     parsed: &ParsedUnit,
     entry: &Entry,
     offset: usize,
@@ -1101,6 +1116,7 @@ fn directive_completions(
     line_text: &str,
     starts: &[usize],
 ) -> Vec<CompletionItem> {
+    let text = doc.text.as_str();
     let Some(section_name) = section_name_of(parsed, entry) else {
         return Vec::new();
     };
@@ -1116,7 +1132,7 @@ fn directive_completions(
     let prefix = &text[key_start..prefix_end];
     let replace = range_at(text, starts, key_start, replace_end.max(key_start));
     let mut items = Vec::new();
-    for directive in directives_for_section(section_name) {
+    for directive in completable_directives(section_name, &doc.path) {
         if !prefix.is_empty()
             && !directive
                 .name
@@ -2706,6 +2722,65 @@ mod tests {
                 .iter()
                 .any(|a| a.key == "systemd:unit:db.service")
         );
+    }
+
+    #[test]
+    fn completion_only_offers_directives_valid_for_the_file_kind() {
+        let mock = MockHost::install();
+        mock.add_project("/p");
+        let mut plugin = SystemdPlugin::default();
+        let link_section = |path: &str| Document {
+            path: path.into(),
+            language: "systemd-network".into(),
+            version: 1,
+            text: "[Link]\n".into(),
+        };
+        // `[Link]` is shared by .network and .link files with different keys;
+        // completion must agree with the validator, which rejects
+        // `Description=` in a .network file and `ActivationPolicy=` in a .link
+        // file as `directive-wrong-section`.
+        let items = Providers::completion(
+            &mut plugin,
+            &link_section("/p/10-eth.network"),
+            Position::new(1, 0),
+            None,
+        );
+        assert!(items.iter().any(|item| item.label == "ActivationPolicy"));
+        assert!(
+            !items.iter().any(|item| item.label == "Description"),
+            "link-only Description= offered in a .network file"
+        );
+        let items = Providers::completion(
+            &mut plugin,
+            &link_section("/p/10-eth.link"),
+            Position::new(1, 0),
+            None,
+        );
+        assert!(items.iter().any(|item| item.label == "Description"));
+        assert!(
+            !items.iter().any(|item| item.label == "ActivationPolicy"),
+            "network-only ActivationPolicy= offered in a .link file"
+        );
+        // Typed prefixes on a new line and before an existing `=` are
+        // narrowed the same way.
+        for (text, column) in [
+            ("[Link]\nDesc".to_string(), 4),
+            ("[Link]\nDesc=".to_string(), 4),
+        ] {
+            let items = Providers::completion(
+                &mut plugin,
+                &Document {
+                    text,
+                    ..link_section("/p/10-eth.network")
+                },
+                Position::new(1, column),
+                None,
+            );
+            assert!(
+                items.is_empty(),
+                "link-only Description= offered in a .network file"
+            );
+        }
     }
 
     #[test]
