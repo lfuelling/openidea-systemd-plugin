@@ -1472,6 +1472,17 @@ pub struct SpecifierToken {
     pub valid: bool,
 }
 
+/// Directives whose values legitimately contain literal percent signs (URL
+/// percent escapes, calendar expressions, C-escaped data) and that are not
+/// checked for `%` specifiers by validation or explained as specifiers on hover.
+pub const SPECIFIER_LITERAL_DIRECTIVES: &[&str] =
+    &["Documentation", "OnCalendar", "StandardInputData"];
+
+/// Whether `%x` sequences in a directive's value are unit specifiers.
+pub fn specifiers_expanded_in(directive: &str) -> bool {
+    !SPECIFIER_LITERAL_DIRECTIVES.contains(&directive)
+}
+
 /// Finds `%x` specifiers in raw text. `%%` is a valid literal percent.
 pub fn specifier_tokens(text: &str) -> Vec<SpecifierToken> {
     let mut out = Vec::new();

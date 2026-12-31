@@ -7,7 +7,8 @@ use openidea_plugin::{Diagnostic, Severity};
 use crate::directives::{
     BOOLEAN_VALUES, SECTIONS, ValueKind, directive_known, directive_repeatable_for_kind,
     directive_sections_for_kind, directive_valid_in_section_for_kind, section_known,
-    similar_directive, similar_section, specifier_tokens, value_kind_in_section,
+    similar_directive, similar_section, specifier_tokens, specifiers_expanded_in,
+    value_kind_in_section,
 };
 use crate::parser::ParsedUnit;
 use crate::units::{FileKind, UnitType, file_kind, is_template_path, unit_name_from_path};
@@ -328,14 +329,9 @@ pub fn analyze(text: &str, path: &str, unknown_directives: bool) -> Vec<Diagnost
             validate_value(text, &starts, entry, value, value_kind, &mut out);
         }
 
-        // Specifiers are expanded in most settings; URLs and calendar
-        // expressions may contain literal percent signs.
-        if !dynamic_value
-            && !matches!(
-                entry.key.as_str(),
-                "Documentation" | "OnCalendar" | "StandardInputData"
-            )
-        {
+        // Specifiers are expanded in most settings; the keys in
+        // `SPECIFIER_LITERAL_DIRECTIVES` may contain literal percent signs.
+        if !dynamic_value && specifiers_expanded_in(&entry.key) {
             for part in &entry.value_parts {
                 let raw = &text[part.raw_start..part.raw_end];
                 for token in specifier_tokens(raw) {

@@ -47,7 +47,7 @@ use crate::directives::{
     BOOLEAN_VALUES, SECTIONS, ValueKind, directive_markdown, directives_for_section,
     directives_for_section_for_kind, find_directive, section_info, section_markdown,
     sections_for_kind, similar_directive, specifier_info, specifier_markdown, specifier_tokens,
-    value_kind_for,
+    specifiers_expanded_in, value_kind_for,
 };
 use crate::directives_data::RawDirective;
 use crate::parser::{Entry, ParsedUnit};
@@ -1683,10 +1683,13 @@ impl HoverProvider for SystemdPlugin {
 
         if let Some(entry) = parsed.entry_at_value(offset) {
             let section = section_name_of(&parsed, entry);
-            if let Some(part) = entry
-                .value_parts
-                .iter()
-                .find(|part| part.raw_start <= offset && offset <= part.raw_end)
+            // Same keys the validator exempts: a `%20` in a `Documentation=`
+            // URL is not a specifier.
+            if specifiers_expanded_in(&entry.key)
+                && let Some(part) = entry
+                    .value_parts
+                    .iter()
+                    .find(|part| part.raw_start <= offset && offset <= part.raw_end)
             {
                 let raw = &doc.text[part.raw_start..part.raw_end];
                 for token in specifier_tokens(raw) {
@@ -2408,6 +2411,27 @@ mod tests {
         let hover =
             HoverProvider::hover(&mut plugin, &doc, position_of(text, "db.service")).unwrap();
         assert!(hover.markdown.contains("Database"));
+    }
+
+    #[test]
+    fn hover_does_not_report_url_percent_escapes_as_unknown_specifiers() {
+        let mock = MockHost::install();
+        mock.add_project("/p");
+        let mut plugin = SystemdPlugin::default();
+        // The validator skips specifier checks for these keys; hover must not
+        // claim that a URL percent-escape or calendar expression is a bad
+        // specifier.
+        let text = "[Unit]\nDocumentation=https://example.com/a%20b\n";
+        let doc = editor(text);
+        let hover = HoverProvider::hover(&mut plugin, &doc, position_of(text, "%20"))
+            .expect("directive hover");
+        assert!(hover.markdown.contains("Documentation="));
+        assert!(!hover.markdown.contains("Unknown systemd specifier"));
+        // Real specifiers elsewhere keep their documentation.
+        let text = "[Service]\nExecStart=/bin/echo %i\n";
+        let doc = editor(text);
+        let hover = HoverProvider::hover(&mut plugin, &doc, position_of(text, "%i")).unwrap();
+        assert!(hover.markdown.contains("Instance name"));
     }
 
     #[test]
