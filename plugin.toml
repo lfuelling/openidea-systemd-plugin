@@ -1,10 +1,10 @@
 id = "lfuelling.systemd"
 name = "systemd"
-version = "1.0.0"
+version = "1.0.1"
 description = "Unofficial systemd unit and network file support: highlighting, directive documentation, completion, cross-file unit navigation, validation, systemd-analyze verify, project structure and dependency reports. Not affiliated with the systemd project or OpenIDEA."
 authors = ["lfuelling"]
 license = "MIT"
-change-notes = "1.0.0: First stable release with systemd unit, drop-in and networkd language support, completion, hover documentation, navigation, validation, project indexing, systemd-analyze/systemd-lsp verify diagnostics, structure and dependency reports. Requires OpenIDEA API 1.26. Verify only uses the declared systemd-analyze and systemd-lsp process capabilities, and stale diagnostics are cleared when projects close or the plugin is deactivated."
+change-notes = "1.0.1: Bug fixes: repeated append-on-repeat directives (RuntimeDirectory=, StateDirectory=, CacheDirectory=, LogsDirectory=, ConfigurationDirectory=, SystemCallLog=, RestrictNetworkInterfaces= and networkd [Match] keys) are no longer flagged as duplicates; completion only offers directives valid for the file kind; hover no longer explains URL percent escapes as unknown specifiers; parser ignores a leading UTF-8 BOM; unit-name completion avoids per-unit project-root host calls; Search Everywhere only reports units of the invoking project."
 categories = ["languages", "linters", "tools"]
 engines = { openidea = "^1.26" }
 wasm = "dist/plugin.wasm"

@@ -13,7 +13,7 @@ Unofficial systemd support for [OpenIDEA](https://openidea.ai): highlighting, di
 
 - **Plugin id:** `lfuelling.systemd`
 - **Publisher:** `lfuelling`
-- **Version:** 1.0.0
+- **Version:** 1.0.1
 - **Minimum OpenIDEA API:** 1.26 (`engines.openidea = "^1.26"`)
 
 ## Requirements
