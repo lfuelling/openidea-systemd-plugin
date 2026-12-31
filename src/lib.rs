@@ -1011,15 +1011,7 @@ impl Providers for SystemdPlugin {
                 );
             }
             if offset > entry.equals {
-                return value_completions(
-                    &doc.text,
-                    &parsed,
-                    entry,
-                    offset,
-                    &starts,
-                    index,
-                    project.as_ref(),
-                );
+                return value_completions(&doc.text, &parsed, entry, offset, &starts, index);
             }
         }
 
@@ -1167,7 +1159,6 @@ fn value_completions(
     offset: usize,
     starts: &[usize],
     index: Option<&UnitIndex>,
-    project: Option<&Project>,
 ) -> Vec<CompletionItem> {
     let section_name = section_name_of(parsed, entry).unwrap_or("");
     let Some(directive) = find_directive(&entry.key, Some(section_name)) else {
@@ -1275,6 +1266,10 @@ fn value_completions(
                 .map(|index| index.completion_names(filter))
                 .unwrap_or_default();
             local.sort_by(|a, b| a.0.cmp(&b.0));
+            // The index was built for this project, so its root is the
+            // project root; asking the host for it once per item would cost
+            // a host round-trip for every unit shown.
+            let root = index.map(|index| index.root.as_str());
             for (name, detail) in local {
                 if !prefix.is_empty()
                     && !name
@@ -1288,11 +1283,7 @@ fn value_completions(
                 }
                 let mut item = CompletionItem::new(&name, CompletionKind::Unit);
                 item.detail = Some(detail);
-                item.documentation = Some(unit_markdown(
-                    index,
-                    project.and_then(|p| p.root().ok()).as_deref(),
-                    &name,
-                ));
+                item.documentation = Some(unit_markdown(index, root, &name));
                 item.replace = Some(replace);
                 item.sort_text = Some(format!("0{name}"));
                 items.push(item);
@@ -2745,6 +2736,28 @@ mod tests {
                 .references
                 .iter()
                 .any(|a| a.key == "systemd:unit:db.service")
+        );
+    }
+
+    #[test]
+    fn unit_completion_documents_project_units_from_the_index_root() {
+        let mock = MockHost::install();
+        mock.add_project("/p");
+        mock.add_file(
+            "/p/units/db.service",
+            "[Unit]\nDescription=Database\n[Service]\nExecStart=/bin/true\n",
+        );
+        let mut plugin = SystemdPlugin::default();
+        let doc = editor("[Unit]\nAfter=");
+        let items = Providers::completion(&mut plugin, &doc, Position::new(1, 6), None);
+        let db = items
+            .iter()
+            .find(|item| item.label == "db.service")
+            .expect("project unit offered");
+        let documentation = db.documentation.clone().unwrap_or_default();
+        assert!(
+            documentation.contains("`units/db.service`"),
+            "documentation should show the path relative to the project root: {documentation}"
         );
     }
 
