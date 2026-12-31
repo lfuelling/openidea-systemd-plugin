@@ -200,7 +200,16 @@ impl ParsedUnit {
         let mut i = 0usize;
         while i < line_count {
             let (raw, line_start, _) = line_slice(i);
-            let trimmed = raw.trim_start();
+            // systemd skips a UTF-8 byte order mark at the very start of a
+            // file; `str::trim_start()` does not treat U+FEFF as whitespace,
+            // so without this the first line would be reported as malformed.
+            // `raw` itself is left untouched so that byte offsets stay
+            // document-based; `leading` simply includes the mark.
+            let trimmed = if i == 0 {
+                raw.strip_prefix('\u{feff}').unwrap_or(raw).trim_start()
+            } else {
+                raw.trim_start()
+            };
             let leading = raw.len() - trimmed.len();
             if trimmed.is_empty() || trimmed.starts_with('#') || trimmed.starts_with(';') {
                 i += 1;
@@ -520,5 +529,30 @@ mod tests {
         assert_eq!(parsed.entries.len(), 2);
         assert_eq!(parsed.entries[0].section, None);
         assert_eq!(parsed.entries[1].section, Some(0));
+    }
+
+    #[test]
+    fn skips_a_leading_byte_order_mark_like_systemd() {
+        // systemd strips a UTF-8 BOM at the start of a unit file; Rust's
+        // trim_start() does not treat U+FEFF as whitespace, so without
+        // handling the first section header would become a malformed line.
+        let text = "\u{feff}[Unit]\nDescription=inside\n";
+        let parsed = ParsedUnit::parse(text);
+        assert!(parsed.issues.is_empty(), "{:?}", parsed.issues);
+        assert_eq!(parsed.sections.len(), 1);
+        assert_eq!(parsed.sections[0].name, "Unit");
+        assert_eq!(
+            &text[parsed.sections[0].start..parsed.sections[0].end],
+            "[Unit]"
+        );
+        assert_eq!(parsed.entries[0].section, Some(0));
+        // Only the very first bytes of the file are a BOM.
+        let parsed = ParsedUnit::parse(" \u{feff}[Unit]\n");
+        assert!(
+            parsed
+                .issues
+                .iter()
+                .any(|issue| issue.code == "malformed-line")
+        );
     }
 }
