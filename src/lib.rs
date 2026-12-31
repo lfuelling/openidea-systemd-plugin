@@ -1929,10 +1929,15 @@ impl SearchProvider for SystemdPlugin {
         let mut items = Vec::new();
         match category {
             "systemd-units" => {
-                if let Some(project) = ctx.project() {
-                    let _ = self.ensure_cache(&project, false);
-                }
-                if let Some(index) = self.cache.as_ref().map(|cache| &cache.index) {
+                // One plugin instance serves every window. Only the index
+                // built for the invoking project may be shown: when the
+                // window has no project, or indexing it fails, the cached
+                // index may belong to a different project.
+                let index = ctx
+                    .project()
+                    .and_then(|project| self.ensure_cache(&project, false).ok())
+                    .and_then(|_| self.cache.as_ref().map(|cache| &cache.index));
+                if let Some(index) = index {
                     let mut units: Vec<_> = index.units.iter().collect();
                     units.sort_by(|a, b| a.name.cmp(&b.name));
                     for unit in units {
@@ -2626,6 +2631,28 @@ mod tests {
             suggestions
                 .iter()
                 .any(|item| item.label == "systemd structure")
+        );
+    }
+
+    #[test]
+    fn search_only_serves_units_of_the_invoking_project() {
+        let mock = MockHost::install();
+        mock.add_project("/a");
+        mock.set_project_root(Some("/a"));
+        mock.add_file("/a/app.service", "[Service]\nExecStart=/bin/true\n");
+        let mut plugin = SystemdPlugin::default();
+        let ctx = mock.invocation();
+        let page = plugin.search("systemd-units", "", 10, &ctx).unwrap();
+        assert_eq!(page.items.len(), 1);
+        // The same plugin instance serves every window: a window without a
+        // project must not be shown the units of the project indexed before.
+        mock.set_project_root(None);
+        let ctx = mock.invocation();
+        let page = plugin.search("systemd-units", "", 10, &ctx).unwrap();
+        assert!(
+            page.items.is_empty(),
+            "stale units served: {:?}",
+            page.items
         );
     }
 
