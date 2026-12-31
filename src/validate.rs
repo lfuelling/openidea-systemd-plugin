@@ -937,6 +937,29 @@ mod tests {
     }
 
     #[test]
+    fn append_on_repeat_directives_are_not_duplicates() {
+        // systemd appends to these lists on every assignment; only an empty
+        // assignment resets them, so repeating the directive is intentional.
+        let service = "[Service]\nExecStart=/bin/true\nRuntimeDirectory=a\nRuntimeDirectory=b\nStateDirectory=s1\nStateDirectory=s2\nCacheDirectory=c\nCacheDirectory=d\nLogsDirectory=l\nLogsDirectory=m\nConfigurationDirectory=e\nConfigurationDirectory=f\nSystemCallLog=read:log\nSystemCallLog=write:log\nRestrictNetworkInterfaces=lo\nRestrictNetworkInterfaces=eth0\n";
+        assert_eq!(codes(service, "/p/demo.service"), vec![]);
+        // Every [Match] key of a networkd file is a list match that is merged
+        // when the key is repeated.
+        let network = "[Match]\nName=eth0\nName=wlan0\nMACAddress=00:11:22:33:44:55\nMACAddress=66:77:88:99:aa:bb\nDriver=e1000e\nDriver=r8169\nType=ether\nType=wlan\n[Network]\nDHCP=yes\n";
+        assert_eq!(codes(network, "/p/10-eth.network"), vec![]);
+        let link = "[Match]\nOriginalName=en*\nOriginalName=wl*\nDriver=e1000e\nDriver=r8169\n[Link]\nNamePolicy=keep\n";
+        assert_eq!(codes(link, "/p/10-eth.link"), vec![]);
+        let netdev = "[Match]\nHost=foo\nHost=bar\n[NetDev]\nName=br0\nKind=bridge\n";
+        assert_eq!(codes(netdev, "/p/br0.netdev"), vec![]);
+        // Single-valued settings are still flagged.
+        let duplicate = "[Service]\nExecStart=/bin/true\nType=simple\nType=oneshot\n";
+        assert!(
+            codes(duplicate, "/p/demo.service")
+                .iter()
+                .any(|(code, _)| code == "duplicate-directive")
+        );
+    }
+
+    #[test]
     fn shared_sections_are_disambiguated_by_file_kind() {
         let network = "[Link]\nDescription=link-only\n";
         let out = codes(network, "/p/10-eth.network");

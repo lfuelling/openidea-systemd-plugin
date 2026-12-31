@@ -947,6 +947,13 @@ pub fn directive_repeatable(name: &str) -> bool {
             | "ImportCredential"
             | "SetCredential"
             | "SetCredentialEncrypted"
+            | "RuntimeDirectory"
+            | "StateDirectory"
+            | "CacheDirectory"
+            | "LogsDirectory"
+            | "ConfigurationDirectory"
+            | "SystemCallLog"
+            | "RestrictNetworkInterfaces"
             | "LogExtraFields"
             | "IODeviceWeight"
             | "IODeviceLatencyTargetSec"
@@ -1039,10 +1046,16 @@ fn directive_matches_kind(directive: &RawDirective, file_kind: &str) -> bool {
 }
 
 /// Section- and file-kind-aware repeatability check. Most repeatability is
-/// keyed by directive name, but keeping the context in the signature lets
-/// callers disambiguate shared section names.
+/// keyed by directive name; in `.network`/`.link`/`.netdev` files every
+/// `[Match]` key is a list match that systemd merges when the key is repeated
+/// (`Name=`, `Driver=`, `MACAddress=`, conditions, …), so none of them is a
+/// duplicate even when [`directive_repeatable`] does not list the name.
 pub fn directive_repeatable_for_kind(name: &str, section: Option<&str>, file_kind: &str) -> bool {
-    let _ = (section, file_kind);
+    if matches!(file_kind, "network" | "link" | "netdev")
+        && section.is_some_and(|section| section.eq_ignore_ascii_case("Match"))
+    {
+        return true;
+    }
     directive_repeatable(name)
 }
 
